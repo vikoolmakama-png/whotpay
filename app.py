@@ -6,6 +6,7 @@ from datetime import datetime
 import os
 import secrets
 import re
+import json
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("WHOTPAY_SECRET", secrets.token_hex(32))
@@ -201,6 +202,21 @@ def initialize():
                 FOREIGN KEY(user_id) REFERENCES users(id)
             )
         """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS mines_sessions (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                stake INTEGER NOT NULL,
+                bombs_json TEXT NOT NULL,
+                picked_json TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'started',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                settled_at TIMESTAMP,
+                FOREIGN KEY(user_id) REFERENCES users(id)
+            )
+        """)
+
         # SQLite needs its schema checked differently; PostgreSQL uses the
         # information_schema compatibility query above.
         columns = {row["name"] for row in db.execute(
@@ -715,6 +731,291 @@ def settle_game_api():
         "ok": False,
         "error": "Paid-game result verification is not enabled yet."
     }, 409
+
+
+
+
+# MINES_GAME_INSTALLED
+from secrets import SystemRandom
+
+MINES_MIN_STAKE = 50
+MINES_BOMBS = 8
+MINES_TILES = 25
+MINES_REWARD_PERCENT = 30
+
+
+@app.route("/games")
+@login_required
+def games_page():
+    return render_template("games.html")
+
+
+@app.route("/games/mines")
+@login_required
+def mines_page():
+    with connect() as db:
+        user = db.execute(
+            "SELECT balance FROM users WHERE id = ?",
+            (session["user_id"],)
+        ).fetchone()
+    return render_template("mines.html", balance=user["balance"] if user else 0)
+
+
+@app.route("/api/mines/current")
+@login_required
+def mines_current():
+    with connect() as db:
+        game = db.execute("""
+            SELECT id, stake, picked_json
+            FROM mines_sessions
+            WHERE user_id = ? AND status = 'started'
+            ORDER BY id DESC LIMIT 1
+        """, (session["user_id"],)).fetchone()
+
+    if not game:
+        return {"ok": True, "active": False}
+
+    picked = json.loads(game["picked_json"])
+    reward = game["stake"] * MINES_REWARD_PERCENT * len(picked) // 100
+
+    return {
+        "ok": True,
+        "active": True,
+        "game_id": game["id"],
+        "stake": game["stake"],
+        "picked": picked,
+        "safe_count": len(picked),
+        "cashout": game["stake"] + reward
+    }
+
+
+@app.route("/api/mines/start", methods=["POST"])
+@login_required
+def mines_start():
+    data = request.get_json(silent=True) or {}
+    stake = data.get("stake")
+
+    if isinstance(stake, bool) or not isinstance(stake, int):
+        return {"ok": False, "error": "Enter a valid stake."}, 400
+
+    if stake < MINES_MIN_STAKE or stake % 10:
+        return {
+            "ok": False,
+            "error": "Minimum stake is ₦50. Stake must be in multiples of ₦10."
+        }, 400
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if db.postgres else ""
+
+        active = db.execute("""
+            SELECT id FROM mines_sessions
+            WHERE user_id = ? AND status = 'started'
+            LIMIT 1
+        """ + lock, (session["user_id"],)).fetchone()
+
+        if active:
+            db.rollback()
+            return {"ok": False, "error": "You already have an active Mines round."}, 409
+
+        user = db.execute(
+            "SELECT balance FROM users WHERE id = ?" + lock,
+            (session["user_id"],)
+        ).fetchone()
+
+        if not user or user["balance"] < stake:
+            db.rollback()
+            return {"ok": False, "error": "Insufficient wallet balance."}, 400
+
+        db.execute("""
+            UPDATE users SET balance = balance - ?
+            WHERE id = ? AND balance >= ?
+        """, (stake, session["user_id"], stake))
+
+        if db.execute("SELECT changes()").fetchone()[0] != 1:
+            db.rollback()
+            return {"ok": False, "error": "Stake deduction failed."}, 409
+
+        bombs = SystemRandom().sample(range(MINES_TILES), MINES_BOMBS)
+
+        cur = db.execute("""
+            INSERT INTO mines_sessions
+            (user_id, stake, bombs_json, picked_json, status)
+            VALUES (?, ?, ?, '[]', 'started')
+        """, (session["user_id"], stake, json.dumps(bombs)))
+
+        game_id = cur.lastrowid
+
+        db.execute("""
+            INSERT INTO transactions
+            (user_id, kind, amount, status, details)
+            VALUES (?, 'mines_entry', ?, 'Approved', ?)
+        """, (session["user_id"], stake, f"Mines game entry #{game_id}"))
+
+        db.commit()
+
+        return {
+            "ok": True,
+            "game_id": game_id,
+            "stake": stake,
+            "cashout": stake,
+            "picked": []
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.route("/api/mines/pick", methods=["POST"])
+@login_required
+def mines_pick():
+    data = request.get_json(silent=True) or {}
+    game_id = data.get("game_id")
+    tile = data.get("tile")
+
+    if (isinstance(game_id, bool) or not isinstance(game_id, int)
+            or isinstance(tile, bool) or not isinstance(tile, int)
+            or not 0 <= tile < MINES_TILES):
+        return {"ok": False, "error": "Invalid tile or game."}, 400
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if db.postgres else ""
+
+        game = db.execute("""
+            SELECT * FROM mines_sessions
+            WHERE id = ? AND user_id = ?
+        """ + lock, (game_id, session["user_id"])).fetchone()
+
+        if not game or game["status"] != "started":
+            db.rollback()
+            return {"ok": False, "error": "This round is no longer active."}, 409
+
+        picked = json.loads(game["picked_json"])
+        bombs = json.loads(game["bombs_json"])
+
+        if tile in picked:
+            db.rollback()
+            return {"ok": False, "error": "You already selected that tile."}, 400
+
+        if tile in bombs:
+            db.execute("""
+                UPDATE mines_sessions
+                SET status = 'lost', settled_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND status = 'started'
+            """, (game_id,))
+            db.commit()
+
+            return {
+                "ok": True,
+                "boom": True,
+                "tile": tile,
+                "bombs": bombs,
+                "message": "Boom! You lost this round."
+            }
+
+        picked.append(tile)
+        db.execute("""
+            UPDATE mines_sessions SET picked_json = ?
+            WHERE id = ? AND status = 'started'
+        """, (json.dumps(picked), game_id))
+
+        reward = game["stake"] * MINES_REWARD_PERCENT * len(picked) // 100
+        cashout = game["stake"] + reward
+
+        db.commit()
+
+        return {
+            "ok": True,
+            "boom": False,
+            "tile": tile,
+            "picked": picked,
+            "safe_count": len(picked),
+            "cashout": cashout,
+            "message": "Safe tile! You can continue or cash out."
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+@app.route("/api/mines/cashout", methods=["POST"])
+@login_required
+def mines_cashout():
+    data = request.get_json(silent=True) or {}
+    game_id = data.get("game_id")
+
+    if isinstance(game_id, bool) or not isinstance(game_id, int):
+        return {"ok": False, "error": "Invalid game."}, 400
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if db.postgres else ""
+
+        game = db.execute("""
+            SELECT * FROM mines_sessions
+            WHERE id = ? AND user_id = ?
+        """ + lock, (game_id, session["user_id"])).fetchone()
+
+        if not game or game["status"] != "started":
+            db.rollback()
+            return {"ok": False, "error": "Round already finished or not found."}, 409
+
+        picked = json.loads(game["picked_json"])
+
+        if not picked:
+            db.rollback()
+            return {"ok": False, "error": "Select at least one safe tile before cashing out."}, 400
+
+        reward = game["stake"] * MINES_REWARD_PERCENT * len(picked) // 100
+        payout = game["stake"] + reward
+
+        db.execute("""
+            UPDATE users SET balance = balance + ?
+            WHERE id = ?
+        """, (payout, session["user_id"]))
+
+        db.execute("""
+            INSERT INTO transactions
+            (user_id, kind, amount, status, details)
+            VALUES (?, 'mines_cashout', ?, 'Approved', ?)
+        """, (
+            session["user_id"], payout,
+            f"Mines cash-out #{game_id}: {len(picked)} safe tiles"
+        ))
+
+        db.execute("""
+            UPDATE mines_sessions
+            SET status = 'cashed_out', settled_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND status = 'started'
+        """, (game_id,))
+
+        if db.execute("SELECT changes()").fetchone()[0] != 1:
+            db.rollback()
+            return {"ok": False, "error": "Cash-out failed. Please try again."}, 409
+
+        db.commit()
+        return {
+            "ok": True,
+            "payout": payout,
+            "safe_count": len(picked),
+            "message": f"₦{payout:,} credited to your wallet."
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 # ADMIN_DASHBOARD_INSTALLED

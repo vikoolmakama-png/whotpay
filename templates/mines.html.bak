@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mines - Whotpay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071426;color:white;font-family:Arial,sans-serif;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+a{color:white;text-decoration:none}
+.back{background:#142a43;padding:10px 13px;border-radius:9px}
+.wrap{max-width:460px;margin:22px auto}
+.panel{background:#10243b;border:1px solid #244767;border-radius:17px;padding:18px;margin-bottom:15px}
+h1{text-align:center;margin:8px 0}
+.muted{color:#9eb2c9;text-align:center;font-size:13px}
+.balance{text-align:center;font-size:22px;font-weight:bold;color:#48d9a0;margin:15px}
+label{display:block;margin-bottom:8px;color:#b8c9da}
+input{width:100%;padding:14px;border:1px solid #36536e;border-radius:10px;background:#071426;color:white;font-size:17px}
+button{border:0;border-radius:10px;padding:13px 16px;background:#087cf0;color:white;font-weight:bold;font-size:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.start{width:100%;margin-top:12px}
+.stats{display:flex;justify-content:space-between;gap:8px;text-align:center}
+.stat{flex:1;background:#071426;border-radius:10px;padding:12px 5px}
+.stat small{display:block;color:#9eb2c9;font-size:11px;margin-bottom:7px}
+.stat b{font-size:16px}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}
+.tile{aspect-ratio:1;background:#183b5b;border:1px solid #37658a;border-radius:10px;font-size:25px;padding:0}
+.tile.safe{background:#075d4b;border-color:#12bb8d}
+.tile.bomb{background:#762d39;border-color:#ff6477}
+.message{text-align:center;min-height:24px;line-height:1.5;margin:13px 0;color:#b9d5eb}
+.cash{width:100%;background:#08a879}
+.note{text-align:center;color:#8fa9c1;font-size:11px;line-height:1.5;margin-top:15px}
+</style>
+</head>
+<body>
+<header><b>💣 WHOTPAY MINES</b><a class="back" href="/games">← Games</a></header>
+<div class="wrap">
+<h1>💎 MINES</h1>
+<p class="muted">Find safe tiles. Avoid the 8 bombs.</p>
+
+<div class="panel">
+<div class="balance">Wallet: ₦{{ "{:,}".format(balance) }}</div>
+<label for="stake">Enter your stake (minimum ₦50)</label>
+<input id="stake" type="number" min="50" step="10" value="50">
+<button class="start" id="start">START GAME</button>
+</div>
+
+<div class="panel">
+<div class="stats">
+<div class="stat"><small>STAKE</small><b id="stakeView">₦0</b></div>
+<div class="stat"><small>SAFE TILES</small><b id="safeView">0</b></div>
+<div class="stat"><small>CASH OUT</small><b id="cashView">₦0</b></div>
+</div>
+<div class="board" id="board"></div>
+<div class="message" id="message">Start a game to begin.</div>
+<button class="cash" id="cashout" disabled>CASH OUT</button>
+</div>
+<p class="note">8 bombs are randomly placed by the server. Each safe tile adds 30% of your original stake to the cash-out amount. A bomb ends the round and loses the stake. Play responsibly.</p>
+</div>
+
+<script>
+let gameId=null, stake=0, picked=[], active=false;
+
+const $=id=>document.getElementById(id);
+const money=n=>"₦"+Number(n).toLocaleString("en-NG");
+
+function board(bombs=[], lost=false){
+  const el=$("board");
+  el.innerHTML="";
+  for(let i=0;i<25;i++){
+    const b=document.createElement("button");
+    b.className="tile";
+    b.textContent="";
+    b.disabled=!active || picked.includes(i);
+    if(picked.includes(i)){
+      b.classList.add("safe");
+      b.textContent="💎";
+    }
+    if(lost && bombs.includes(i)){
+      b.classList.add("bomb");
+      b.textContent="💣";
+    }
+    b.addEventListener("click",()=>pick(i));
+    el.appendChild(b);
+  }
+}
+
+function stats(cash=stake){
+  $("stakeView").textContent=money(stake);
+  $("safeView").textContent=picked.length;
+  $("cashView").textContent=money(cash);
+  $("cashout").disabled=!active || picked.length===0;
+}
+
+async function api(url,data){
+  const r=await fetch(url,{
+    method:data?"POST":"GET",
+    headers:data?{"Content-Type":"application/json"}:{},
+    body:data?JSON.stringify(data):undefined
+  });
+  const result=await r.json();
+  if(!r.ok || !result.ok) throw new Error(result.error||"Something went wrong.");
+  return result;
+}
+
+async function refresh(){
+  try{
+    const r=await api("/api/mines/current");
+    if(r.active){
+      gameId=r.game_id;
+      stake=r.stake;
+      picked=r.picked;
+      active=true;
+      $("message").textContent="Round restored. Continue or cash out.";
+      stats(r.cashout);
+      board();
+    }else{
+      active=false;
+      board();
+      stats(0);
+    }
+  }catch(e){
+    $("message").textContent=e.message;
+  }
+}
+
+$("start").onclick=async()=>{
+  const amount=Number($("stake").value);
+  if(!Number.isInteger(amount)||amount<50||amount%10!==0){
+    $("message").textContent="Minimum stake is ₦50. Use amounts in multiples of ₦10.";
+    return;
+  }
+  $("start").disabled=true;
+  try{
+    const r=await api("/api/mines/start",{stake:amount});
+    gameId=r.game_id;
+    stake=r.stake;
+    picked=[];
+    active=true;
+    $("message").textContent="Choose a tile. Good luck!";
+    stats(r.cashout);
+    board();
+  }catch(e){
+    $("message").textContent=e.message;
+  }finally{
+    $("start").disabled=false;
+  }
+};
+
+async function pick(tile){
+  if(!active)return;
+  document.querySelectorAll(".tile").forEach(b=>b.disabled=true);
+  try{
+    const r=await api("/api/mines/pick",{game_id:gameId,tile});
+    if(r.boom){
+      active=false;
+      board(r.bombs,true);
+      $("message").textContent="💥 BOOM! You lost this round's stake.";
+      stats(0);
+      $("cashout").disabled=true;
+      gameId=null;
+      return;
+    }
+    picked=r.picked;
+    stats(r.cashout);
+    $("message").textContent="💎 Safe tile! Continue or cash out.";
+    board();
+  }catch(e){
+    $("message").textContent=e.message;
+    board();
+  }
+}
+
+$("cashout").onclick=async()=>{
+  if(!active||picked.length===0)return;
+  $("cashout").disabled=true;
+  try{
+    const r=await api("/api/mines/cashout",{game_id:gameId});
+    active=false;
+    $("message").textContent="✅ "+r.message;
+    $("cashView").textContent=money(r.payout);
+    $("start").disabled=false;
+    gameId=null;
+    board();
+    $("balance").textContent=money(r.payout);
+  }catch(e){
+    $("message").textContent=e.message;
+    $("cashout").disabled=false;
+  }
+};
+
+refresh();
+</script>
+</body>
+</html>
