@@ -4,7 +4,7 @@ from flask import render_template, request, session
 
 
 MIN_STAKE = 50
-TIME_LIMIT = 6
+TIME_LIMIT = 10
 REWARD_PERCENT = 30
 
 
