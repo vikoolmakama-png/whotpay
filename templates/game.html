@@ -207,16 +207,35 @@ const suits=[
 {name:"Square",icon:"■",cls:"square",nums:[1,2,3,5,7,10,11,13,14]},
 {name:"Star",icon:"★",cls:"star",nums:[1,2,3,4,5,7,8]}
 ];
-const names=[
-"Ade Kombucha Tea","Chinedu Blaze","Aisha Spark","Tunde Legend",
-"Zara Quickplay","Emeka Champion","Bola Star","Ifeoma Ace",
-"Kelechi Storm","Amara Queen","Seyi Master","Ngozi Champion",
-"Obinna Flash","Ada Superstar","Femi Thunder","Chioma Ace",
-"Kunle Sharp","Nneka Gold","Ibrahim Legend","Tosin Swift",
-"Uche Winner","Mariam Star","Segun Pro","Chika Diamond",
-"David Whot King","Queen Amaka","Samuel Quickhand","Blessing Ace",
-"Peter Strategist","Grace Champion","Oluwa Skill","Esther Victory"
+const firstNames = [
+"Chinedu","Emeka","Obinna","Kelechi","Ifeanyi","Chukwuemeka",
+"Amara","Adaeze","Chioma","Ngozi","Nnamdi","Uche","Ikenna",
+"Chika","Somto","Ebuka","Tochukwu","Nonso","Ogechi","Chisom",
+"Adeola","Oluwaseun","Oluwatobi","Adebayo","Ayomide","Temitope",
+"Babajide","Damilola","Folasade","Kehinde","Taiwo","Yetunde",
+"Abiola","Tunde","Bola","Funke","Seyi","Tosin","Dayo","Akin",
+"Muhammad","Ibrahim","Abdullahi","Musa","Yusuf","Aisha",
+"Zainab","Fatima","Hauwa","Bashir","Sani","Maryam","Aminu",
+"Hadiza","Usman","Bilal","Safiya","Noel","Emmanuel","Gabriel",
+"Joseph","Mary","Gloria","Joy","Blessing","Esther","Samuel",
+"David","Daniel","Grace","Praise","Victoria","Faith","Miracle"
 ];
+
+const surnames = [
+"Okafor","Okeke","Nwosu","Eze","Obi","Okocha","Nnamani",
+"Onyeka","Ibe","Umeh","Anyanwu","Ekwueme","Chukwu","Madu",
+"Adeyemi","Adeleke","Ogunleye","Balogun","Akinwale","Olawale",
+"Fashola","Ojo","Adebisi","Oladipo","Abubakar","Bello",
+"Garba","Ibrahim","Suleiman","Mohammed","Yusuf","Musa",
+"Lawal","Danladi","Usman","Shehu","Abdullahi","Yakubu",
+"Okonkwo","Ezeani","Nwachukwu","Chukwuma","Udo","Onwuka",
+"Ajayi","Oyekan","Afolabi","Ogunbiyi","Adesina","Bakare",
+"Emeka","Nwankwo","Nwachukwu","Ezenwa","Okwu"
+];
+
+const names = [...new Set(
+ firstNames.flatMap(first => surnames.map(last => first + " " + last))
+)];
 let deck=[],hand=[],ai=[],top=null,discard=[],turn="you",penalty=0,extra=false,ended=false,busy=false;
 const $=id=>document.getElementById(id);
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -242,7 +261,7 @@ function render(){
  $("topCard").innerHTML=top?card(top):"";
  $("discardMini").innerHTML=discard.length?card(discard[discard.length-1]):"";
  $("discardCount").textContent="TOP";
- $("status").textContent=ended?"Game finished":busy?"AI is thinking…":turn==="you"?"Your turn — tap a highlighted card":names[currentName]+"’s turn";
+ $("status").textContent=ended?"Game finished":busy?names[currentName]+"’s turn":turn==="you"?"Your turn — tap a highlighted card":names[currentName]+"’s turn";
  $("drawBtn").disabled=ended||busy||turn!=="you";
  $("drawPile").disabled=ended||busy||turn!=="you";
  $("hand").innerHTML="";
