@@ -3,33 +3,119 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>More Games - Whotpay</title>
+<title>Games - Whotpay</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#071426;color:white;font-family:Arial,sans-serif;padding:22px}
-header{display:flex;justify-content:space-between;align-items:center}
-a{color:white;text-decoration:none}
-.back{background:#142a43;padding:11px 16px;border-radius:10px}
-h1{margin-top:30px}
-.subtitle{color:#9eb2c9}
-.card{background:#10243b;border:1px solid #244767;border-radius:18px;padding:22px;margin-top:22px}
-.icon{font-size:45px}
-button{background:#087cf0;color:white;border:0;border-radius:10px;padding:13px 22px;font-weight:bold;font-size:15px}
-.card p{color:#b5c7d9;line-height:1.6}
-.coming{color:#ffc45c;font-size:12px;font-weight:bold}
+body{
+margin:0;
+padding:20px;
+background:radial-gradient(circle at top,#380707 0%,#160303 40%,#050505 100%);
+color:white;
+font-family:Arial,sans-serif;
+min-height:100vh
+}
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:12px 0;
+border-bottom:1px solid #681313
+}
+.logo{
+font-size:19px;
+font-weight:900;
+color:#ff3333;
+text-shadow:0 0 12px red
+}
+a{text-decoration:none;color:white}
+.back{
+background:#260909;
+border:1px solid #a81717;
+padding:11px 14px;
+border-radius:10px;
+font-size:13px
+}
+h1{
+margin-top:35px;
+font-size:32px;
+color:#fff;
+text-shadow:0 0 15px #ff1717
+}
+.subtitle{color:#c99b9b}
+.card{
+background:linear-gradient(145deg,#260909,#100606);
+border:1px solid #8c1717;
+border-radius:20px;
+padding:24px;
+margin-top:23px;
+box-shadow:0 0 15px #6e080844,inset 0 0 15px #ff000010;
+transition:.3s
+}
+.card:hover{
+border-color:#ff3333;
+box-shadow:0 0 25px #ff171755;
+transform:translateY(-3px)
+}
+.icon{
+font-size:55px;
+margin-bottom:12px;
+filter:drop-shadow(0 0 10px red)
+}
+.card h2{font-size:24px;margin:8px 0;color:#fff}
+.card p{color:#d0aaaa;line-height:1.7;font-size:14px}
+.badge{
+display:inline-block;
+background:#450b0b;
+color:#ff5555;
+border:1px solid #a91d1d;
+padding:6px 10px;
+border-radius:20px;
+font-size:11px;
+font-weight:bold
+}
+button{
+width:100%;
+margin-top:12px;
+background:linear-gradient(135deg,#ff3333,#a50000);
+color:white;
+border:1px solid #ff5555;
+border-radius:12px;
+padding:15px;
+font-size:15px;
+font-weight:bold;
+box-shadow:0 0 15px #ff000066;
+cursor:pointer
+}
+button:active{transform:scale(.97)}
+.coming{
+color:#ff7777;
+font-size:12px;
+font-weight:bold
+}
+.footer{
+text-align:center;
+color:#855b5b;
+font-size:12px;
+margin-top:45px
+}
 </style>
 </head>
 <body>
-<header><b>🎮 WHOTPAY GAMES</b><a class="back" href="/dashboard">← Dashboard</a></header>
-<h1>More Games</h1>
-<p class="subtitle">Choose a game to play.</p>
+<header>
+<div class="logo">🔴 WHOTPAY GAMES</div>
+<a class="back" href="/dashboard">← Dashboard</a>
+</header>
+
+<h1>Game Zone</h1>
+<p class="subtitle">Choose your favourite game and enjoy the action.</p>
 
 <div class="card">
 <div class="icon">💣</div>
+<span class="badge">🔥 FEATURED GAME</span>
 <h2>Mines</h2>
-<p>Pick safe tiles, avoid the bombs and cash out before you hit one.</p>
-<p>25 tiles · 8 bombs · 30% reward per safe tile</p>
-<a href="/games/mines"><button>Open Mines</button></a>
+<p>Pick safe tiles, avoid the hidden bombs and cash out before you hit one.</p>
+<p>25 Tiles · 8 Bombs · 30% Reward Per Safe Tile</p>
+<a href="/games/mines"><button>PLAY MINES →</button></a>
 </div>
 
 <div class="card">
@@ -38,5 +124,7 @@ button{background:#087cf0;color:white;border:0;border-radius:10px;padding:13px 2
 <p>Test your football knowledge with questions about players, clubs and football history.</p>
 <span class="coming">COMING SOON</span>
 </div>
+
+<div class="footer">WHOTPAY · GAME ZONE</div>
 </body>
 </html>

@@ -6,31 +6,207 @@
 <title>Mines - Whotpay</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#071426;color:white;font-family:Arial,sans-serif;padding:16px}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+body{
+margin:0;
+padding:16px;
+min-height:100vh;
+background:radial-gradient(ellipse at top,#400707 0%,#180404 42%,#050505 100%);
+color:#fff;
+font-family:Arial,sans-serif;
+}
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:10px;
+padding:10px 2px 16px;
+border-bottom:1px solid #651414;
+}
+header b{
+color:#ff3535;
+font-size:16px;
+text-shadow:0 0 12px #ff0000;
+}
 a{color:white;text-decoration:none}
-.back{background:#142a43;padding:10px 13px;border-radius:9px}
-.wrap{max-width:460px;margin:22px auto}
-.panel{background:#10243b;border:1px solid #244767;border-radius:17px;padding:18px;margin-bottom:15px}
-h1{text-align:center;margin:8px 0}
-.muted{color:#9eb2c9;text-align:center;font-size:13px}
-.balance{text-align:center;font-size:22px;font-weight:bold;color:#48d9a0;margin:15px}
-label{display:block;margin-bottom:8px;color:#b8c9da}
-input{width:100%;padding:14px;border:1px solid #36536e;border-radius:10px;background:#071426;color:white;font-size:17px}
-button{border:0;border-radius:10px;padding:13px 16px;background:#087cf0;color:white;font-weight:bold;font-size:15px;cursor:pointer}
-button:disabled{opacity:.45;cursor:not-allowed}
-.start{width:100%;margin-top:12px}
-.stats{display:flex;justify-content:space-between;gap:8px;text-align:center}
-.stat{flex:1;background:#071426;border-radius:10px;padding:12px 5px}
-.stat small{display:block;color:#9eb2c9;font-size:11px;margin-bottom:7px}
-.stat b{font-size:16px}
-.board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px}
-.tile{aspect-ratio:1;background:#183b5b;border:1px solid #37658a;border-radius:10px;font-size:25px;padding:0}
-.tile.safe{background:#075d4b;border-color:#12bb8d}
-.tile.bomb{background:#762d39;border-color:#ff6477}
-.message{text-align:center;min-height:24px;line-height:1.5;margin:13px 0;color:#b9d5eb}
-.cash{width:100%;background:#08a879}
-.note{text-align:center;color:#8fa9c1;font-size:11px;line-height:1.5;margin-top:15px}
+.back{
+background:#260909;
+border:1px solid #a51d1d;
+padding:10px 14px;
+border-radius:10px;
+font-size:13px;
+box-shadow:0 0 10px #ff000022;
+}
+.wrap{max-width:460px;margin:24px auto}
+.panel{
+background:linear-gradient(145deg,#250909,#100606);
+border:1px solid #811919;
+border-radius:19px;
+padding:19px;
+margin-bottom:16px;
+box-shadow:0 0 18px #ff000022,inset 0 0 18px #ff00000b;
+}
+h1{
+text-align:center;
+margin:10px 0;
+font-size:32px;
+color:#ff3939;
+text-shadow:0 0 8px red,0 0 22px #b00000;
+letter-spacing:2px;
+}
+.muted{
+color:#c99b9b;
+text-align:center;
+font-size:13px;
+}
+.balance{
+text-align:center;
+font-size:22px;
+font-weight:bold;
+color:#ff5555;
+margin:18px 0;
+text-shadow:0 0 12px #ff000099;
+}
+label{
+display:block;
+margin-bottom:9px;
+color:#e5baba;
+font-size:13px;
+}
+input{
+width:100%;
+padding:15px;
+border:1px solid #922222;
+border-radius:11px;
+background:#0c0505;
+color:white;
+font-size:18px;
+outline:none;
+}
+input:focus{
+border-color:#ff3939;
+box-shadow:0 0 13px #ff000066;
+}
+button{
+border:1px solid #ff4545;
+border-radius:11px;
+padding:14px 16px;
+background:linear-gradient(135deg,#ff3838,#a00000);
+color:white;
+font-weight:bold;
+font-size:14px;
+cursor:pointer;
+box-shadow:0 0 14px #ff000055;
+transition:.2s;
+}
+button:active{transform:scale(.96)}
+button:disabled{
+opacity:.4;
+cursor:not-allowed;
+box-shadow:none;
+}
+.start{
+width:100%;
+margin-top:13px;
+padding:16px;
+font-size:15px;
+letter-spacing:1px;
+}
+.stats{
+display:flex;
+justify-content:space-between;
+gap:8px;
+text-align:center;
+}
+.stat{
+flex:1;
+min-width:0;
+background:#170606;
+border:1px solid #641515;
+border-radius:12px;
+padding:13px 4px;
+}
+.stat small{
+display:block;
+color:#bd8585;
+font-size:10px;
+margin-bottom:8px;
+}
+.stat b{
+font-size:15px;
+color:#ff5555;
+}
+.board{
+display:grid;
+grid-template-columns:repeat(5,1fr);
+gap:9px;
+margin-top:20px;
+padding:10px;
+background:#0c0404;
+border:1px solid #551010;
+border-radius:15px;
+}
+.tile{
+aspect-ratio:1;
+width:100%;
+min-width:0;
+padding:0;
+background:linear-gradient(145deg,#541010,#280707);
+border:1px solid #a72a2a;
+border-radius:10px;
+font-size:clamp(19px,6vw,27px);
+box-shadow:inset 0 0 12px #ff000022,0 0 7px #ff000022;
+}
+.tile:not(:disabled):hover{
+background:linear-gradient(145deg,#a51c1c,#550909);
+border-color:#ff5555;
+box-shadow:0 0 17px #ff000077;
+}
+.tile.safe{
+background:linear-gradient(145deg,#075e40,#063324);
+border:1px solid #16e69a;
+box-shadow:0 0 14px #00ff9977;
+animation:reveal .3s ease;
+}
+.tile.bomb{
+background:linear-gradient(145deg,#ff2929,#790000);
+border:1px solid #ff7777;
+box-shadow:0 0 20px red;
+animation:reveal .3s ease;
+}
+@keyframes reveal{
+from{transform:scale(.75);opacity:.4}
+to{transform:scale(1);opacity:1}
+}
+.message{
+text-align:center;
+min-height:42px;
+line-height:1.5;
+margin:15px 0;
+color:#ffaaaa;
+font-size:13px;
+}
+.cash{
+width:100%;
+background:linear-gradient(135deg,#ff3030,#970000);
+border:1px solid #ff7777;
+padding:16px;
+font-size:16px;
+letter-spacing:1px;
+box-shadow:0 0 20px #ff000077;
+}
+.note{
+text-align:center;
+color:#a77c7c;
+font-size:11px;
+line-height:1.7;
+margin-top:17px;
+}
+@media(max-width:360px){
+body{padding:11px}
+.panel{padding:13px}
+.board{gap:6px;padding:7px}
+.stat b{font-size:12px}
+}
 </style>
 </head>
 <body>
