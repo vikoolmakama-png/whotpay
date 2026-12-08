@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Football Survey | WHOTPAY</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080609;color:white;
+ font-family:Arial,sans-serif;padding:18px;
+}
+header{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:25px;
+}
+header a{color:#ff4444;text-decoration:none}
+.logo{font-weight:bold;color:#ff3333}
+.container{max-width:520px;margin:auto}
+.card{
+ background:linear-gradient(145deg,#1a090d,#10090d);
+ border:1px solid #791b2b;border-radius:18px;
+ padding:22px;margin-bottom:18px;
+ box-shadow:0 0 20px #e6003022;
+}
+h1{text-align:center;color:#ff3030}
+.subtitle{text-align:center;color:#aaa;font-size:13px}
+.balance{
+ text-align:center;color:#00e6a0;font-size:20px;
+ font-weight:bold;margin:20px 0;
+}
+label{display:block;margin-bottom:8px;color:#ddd}
+input{
+ width:100%;padding:14px;border-radius:10px;
+ border:1px solid #77202e;background:#080609;
+ color:white;font-size:17px;margin-bottom:15px;
+}
+button{
+ width:100%;padding:15px;border:0;border-radius:10px;
+ background:linear-gradient(90deg,#a90020,#ff3030);
+ color:white;font-weight:bold;font-size:15px;
+ cursor:pointer;
+}
+button:disabled{opacity:.4;cursor:not-allowed}
+.stats{
+ display:grid;grid-template-columns:1fr 1fr;
+ gap:10px;margin:15px 0;
+}
+.stat{
+ background:#230d13;padding:14px;border-radius:10px;
+ text-align:center;
+}
+.stat small{display:block;color:#aaa;margin-bottom:7px}
+.stat strong{color:#ff5252;font-size:19px}
+.timer{
+ width:85px;height:85px;border-radius:50%;
+ border:5px solid #ff3030;display:flex;
+ align-items:center;justify-content:center;
+ font-size:30px;font-weight:bold;
+ margin:20px auto;color:#ff4545;
+ box-shadow:0 0 18px #ff303044;
+}
+.question{
+ font-size:20px;line-height:1.5;
+ text-align:center;margin:20px 0;
+}
+.option{
+ display:flex;align-items:center;text-align:left;
+ gap:12px;margin:10px 0;padding:14px;
+ border:1px solid #77202e;border-radius:10px;
+ background:#160b10;color:white;
+}
+.option span{
+ background:#a90020;padding:8px 11px;
+ border-radius:7px;font-weight:bold;
+}
+.option:disabled{opacity:.7}
+#message{text-align:center;min-height:25px;margin:15px 0}
+.good{color:#00e6a0}
+.bad{color:#ff4545}
+.hidden{display:none!important}
+.cashout{background:linear-gradient(90deg,#008b54,#00d88a);margin-top:10px}
+.secondary{background:#292026;margin-top:10px}
+.footer{text-align:center;color:#777;font-size:11px;margin:25px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">🔴 WHOTPAY</div>
+<a href="/games">← Game Zone</a>
+</header>
+
+<div class="container">
+<h1>⚽ FOOTBALL SURVEY</h1>
+<p class="subtitle">Answer correctly. Build your winnings. Cash out when ready.</p>
+
+<div class="card">
+<div class="balance">Wallet: ₦<span id="balance">{{ "{:,}".format(balance) }}</span></div>
+
+<div id="setup">
+<label>Enter your stake (minimum ₦50)</label>
+<input type="number" id="stake" min="50" step="10" value="100">
+<button id="startBtn" onclick="startGame()">START SURVEY →</button>
+</div>
+
+<div id="game" class="hidden">
+<div class="stats">
+<div class="stat"><small>Correct Answers</small><strong id="correct">0</strong></div>
+<div class="stat"><small>Potential Cashout</small><strong id="cashout">₦0</strong></div>
+</div>
+
+<div class="timer" id="timer">6</div>
+<div class="question" id="question">Loading question...</div>
+<div id="options"></div>
+<div id="message"></div>
+
+<button id="cashoutBtn" class="cashout" onclick="cashOut()" disabled>
+CASH OUT ₦0
+</button>
+</div>
+
+<div id="finished" class="hidden">
+<h2 id="finishTitle" style="text-align:center"></h2>
+<p id="finishMessage" style="text-align:center"></p>
+<button class="secondary" onclick="location.reload()">PLAY AGAIN</button>
+</div>
+</div>
+
+<div class="card">
+<h3 style="color:#ff4545">How to play</h3>
+<p>• Minimum stake: ₦50.</p>
+<p>• You have 6 seconds for each question.</p>
+<p>• Every correct answer adds 30% of your original stake.</p>
+<p>• Wrong answer or timeout loses your stake.</p>
+<p>• Cashout is available after your first correct answer.</p>
+</div>
+
+<div class="footer">WHOTPAY · FOOTBALL SURVEY</div>
+</div>
+
+<script>
+let gameId=null;
+let timerInterval=null;
+let seconds=6;
+let currentCashout=0;
+let correctCount=0;
+let answering=false;
+let expired=false;
+
+const $ = id => document.getElementById(id);
+
+function money(n){
+ return "₦"+Number(n).toLocaleString("en-NG");
+}
+
+async function api(url,data){
+ const response=await fetch(url,{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(data)
+ });
+ const result=await response.json();
+ if(!response.ok) throw new Error(result.error || "Something went wrong.");
+ return result;
+}
+
+async function startGame(){
+ const stake=Number($("stake").value);
+ if(!Number.isInteger(stake)||stake<50||stake%10!==0){
+  alert("Minimum stake is ₦50. Use multiples of ₦10.");
+  return;
+ }
+ $("startBtn").disabled=true;
+ try{
+  const r=await api("/api/football-survey/start",{stake});
+  gameId=r.game_id;
+  currentCashout=r.cashout||stake;
+  correctCount=0;
+  $("balance").textContent=Number(r.balance).toLocaleString("en-NG");
+  $("setup").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  showQuestion(r.question);
+  updateStats();
+ }catch(e){
+  alert(e.message);
+  $("startBtn").disabled=false;
+ }
+}
+
+function updateStats(){
+ $("correct").textContent=correctCount;
+ $("cashout").textContent=money(currentCashout);
+ $("cashoutBtn").textContent="CASH OUT "+money(currentCashout);
+ $("cashoutBtn").disabled=correctCount<1;
+}
+
+function showQuestion(q){
+ if(!q){
+  $("question").textContent="No more questions available.";
+  $("options").innerHTML="";
+  $("timer").textContent="—";
+  $("message").textContent="Cash out your winnings to finish.";
+  $("message").className="good";
+  return;
+ }
+ answering=false;
+ expired=false;
+ $("message").textContent="";
+ $("message").className="";
+ $("question").textContent=q.question;
+ $("options").innerHTML="";
+ q.options.forEach((option,index)=>{
+  const button=document.createElement("button");
+  button.className="option";
+  const letter=document.createElement("span");
+  letter.textContent=String.fromCharCode(65+index);
+  const text=document.createElement("div");
+  text.textContent=option;
+  button.append(letter,text);
+  button.onclick=()=>submitAnswer(index);
+  $("options").appendChild(button);
+ });
+ startTimer();
+}
+
+function startTimer(){
+ clearInterval(timerInterval);
+ seconds=6;
+ $("timer").textContent=seconds;
+ timerInterval=setInterval(()=>{
+  seconds--;
+  $("timer").textContent=Math.max(0,seconds);
+  if(seconds<=0){
+   clearInterval(timerInterval);
+   expired=true;
+   $("options").querySelectorAll("button").forEach(b=>b.disabled=true);
+   sendTimeout();
+  }
+ },1000);
+}
+
+async function sendTimeout(){
+ if(answering)return;
+ answering=true;
+ try{
+  const r=await api("/api/football-survey/answer",{
+   game_id:gameId,answer:-1
+  });
+  if(r.lost) finish(false,r.message);
+ }catch(e){
+  $("message").textContent=e.message;
+  $("message").className="bad";
+ }
+}
+
+async function submitAnswer(index){
+ if(answering||expired)return;
+ answering=true;
+ clearInterval(timerInterval);
+ $("options").querySelectorAll("button").forEach(b=>b.disabled=true);
+ try{
+  const r=await api("/api/football-survey/answer",{
+   game_id:gameId,answer:index
+  });
+  if(r.lost){
+   finish(false,r.message);
+   return;
+  }
+  if(r.correct){
+   correctCount=r.correct_count;
+   currentCashout=r.cashout;
+   updateStats();
+   $("message").textContent="✓ Correct! Your potential cashout increased.";
+   $("message").className="good";
+   if(r.bank_empty){
+    $("question").textContent="You have answered all available questions!";
+    $("options").innerHTML="";
+    $("timer").textContent="—";
+    $("message").textContent="Cash out your winnings.";
+    return;
+   }
+   setTimeout(()=>showQuestion(r.question),650);
+  }
+ }catch(e){
+  $("message").textContent=e.message;
+  $("message").className="bad";
+  answering=false;
+  if(!expired) startTimer();
+ }
+}
+
+async function cashOut(){
+ if(correctCount<1)return;
+ $("cashoutBtn").disabled=true;
+ clearInterval(timerInterval);
+ try{
+  const r=await api("/api/football-survey/cashout",{game_id:gameId});
+  if(r.lost){
+   finish(false,r.message);
+   return;
+  }
+  $("balance").textContent=Number(r.balance).toLocaleString("en-NG"); 
+  finish(true,r.message);
+ }catch(e){
+  $("message").textContent=e.message;
+  $("message").className="bad";
+  $("cashoutBtn").disabled=false;
+ }
+}
+
+function finish(won,message){
+ clearInterval(timerInterval);
+ $("game").classList.add("hidden");
+ $("finished").classList.remove("hidden");
+ $("finishTitle").textContent=won?"🎉 CASHOUT SUCCESSFUL":"ROUND LOST";
+ $("finishTitle").style.color=won?"#00e6a0":"#ff4545";
+ $("finishMessage").textContent=message;
+}
+</script>
+</body>
+</html>

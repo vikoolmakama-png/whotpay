@@ -611,6 +611,9 @@ initialize()
 
 
 
+from football_survey import register_football_survey
+register_football_survey(app, connect, login_required)
+
 def start_paid_game(user_id, entry):
     """Atomically deduct an entry fee and create one game session."""
     plan = next((p for p in PLANS if p["entry"] == entry), None)
