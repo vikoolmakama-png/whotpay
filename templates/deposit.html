@@ -7,53 +7,122 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:#080808;color:white;font-family:Arial}
-.box{max-width:450px;margin:20px auto;background:#151012;border:1px solid #492029;border-radius:17px;padding:24px}
+.box{max-width:450px;margin:25px auto;background:#151012;border:1px solid #492029;border-radius:17px;padding:24px}
 h2{margin-top:0}
-p{color:#aaa;font-size:13px;line-height:1.6}
+p{color:#aaa;font-size:13px;line-height:1.7}
+.progress{display:flex;gap:7px;margin:22px 0}
+.progress span{height:5px;flex:1;background:#393035;border-radius:10px}
+.progress span.active{background:#ff344d}
 .details{background:#0b0b0b;border:1px solid #ff26383d;padding:18px;border-radius:12px;margin:20px 0}
 .details strong{display:block;color:#ff4658;margin:8px 0 15px;font-size:18px}
 label{display:block;margin:16px 0 8px;font-size:13px}
-input{width:100%;padding:14px;background:#090909;color:white;border:1px solid #403035;border-radius:8px}
-button,.btn{display:block;width:100%;padding:14px;text-align:center;border:0;border-radius:9px;background:#e51a32;color:white;font-weight:bold;margin-top:20px;text-decoration:none}
+input{width:100%;padding:14px;background:#090909;color:white;border:1px solid #403035;border-radius:8px;outline:none}
+button,.btn{display:block;width:100%;padding:14px;text-align:center;border:0;border-radius:9px;background:#e51a32;color:white;font-weight:bold;margin-top:20px;text-decoration:none;cursor:pointer}
+.secondary{background:#30252a}
 a.back{display:block;text-align:center;color:#ff6574;margin-top:20px;text-decoration:none}
 .error{color:#ff7c89}
+.amount{font-size:25px;color:#ff4658;font-weight:bold}
 </style>
 </head>
 <body>
 <div class="box">
+
 <h2>💰 Deposit Funds</h2>
-<p>Transfer your deposit using the payment details below. Minimum deposit: ₦100.</p>
+
+<div class="progress">
+<span class="{{ 'active' if step == 'amount' else '' }}"></span>
+<span class="{{ 'active' if step in ['payment','confirm'] else '' }}"></span>
+<span class="{{ 'active' if step == 'confirm' else '' }}"></span>
+</div>
+
+{% if error %}
+<p class="error">{{ error }}</p>
+{% endif %}
+
+{% if step == 'amount' %}
+
+<h3>Step 1: Enter Amount</h3>
+<p>Enter how much you want to deposit into your WHOT PAY wallet.</p>
+
+<form method="post">
+<input type="hidden" name="step" value="payment">
+
+<label for="amount">Deposit Amount (₦)</label>
+<input id="amount" name="amount" type="number"
+min="200" max="10000000" step="1"
+placeholder="Enter amount" required>
+
+<button type="submit">Continue →</button>
+</form>
+
+{% elif step == 'payment' %}
+
+<h3>Step 2: Make Payment</h3>
+<p>Transfer the exact amount below to the PalmPay account.</p>
+
+<div class="amount">₦{{ "{:,.0f}".format(amount|int) }}</div>
 
 <div class="details">
-<p>🏦 Bank / Payment Provider</p>
+<p>🏦 Payment Method</p>
 <strong>PalmPay</strong>
+
 <p>🔢 Account Number</p>
-<strong id="account">9020696474</strong>
+<strong id="account">8131602092</strong>
+
 <p>👤 Account Name</p>
-<strong>JEHU SUNDAY ESU</strong>
+<strong>Vikun Elisha Makama</strong>
+
 <button type="button" onclick="copyAccount()">Copy Account Number</button>
 </div>
 
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<p>After transferring the money, continue to confirm your payment details.</p>
 
 <form method="post">
-<label for="sender">Sender's Account Name</label>
-<input id="sender" name="sender" maxlength="100" required>
+<input type="hidden" name="step" value="confirm">
+<input type="hidden" name="amount" value="{{ amount }}">
+<button type="submit">I Have Made Payment →</button>
+</form>
 
-<label for="amount">Amount Sent (₦)</label>
-<input id="amount" name="amount" type="number" min="100" max="10000000" required>
+<form method="get">
+<button type="submit" class="secondary">Cancel</button>
+</form>
+
+{% elif step == 'confirm' %}
+
+<h3>Step 3: Confirm Transfer</h3>
+<p>Enter the name on the account you used to make the transfer.</p>
+
+<div class="details">
+<p>Deposit Amount</p>
+<strong>₦{{ "{:,.0f}".format(amount|int) }}</strong>
+<p>Payment Account</p>
+<strong>PalmPay - 8131602092</strong>
+</div>
+
+<form method="post">
+<input type="hidden" name="step" value="submit">
+<input type="hidden" name="amount" value="{{ amount }}">
+
+<label for="sender">Sender's Account Name</label>
+<input id="sender" name="sender" maxlength="100"
+placeholder="Enter sender's account name" required>
 
 <button type="submit">Submit for Verification</button>
 </form>
 
-<p>Submitting this form does not automatically add money to your balance. An administrator must verify the transfer.</p>
+{% endif %}
+
+<p>Deposits are credited only after administrator verification. Submitting a request does not automatically add money to your wallet.</p>
+
 <a class="back" href="/dashboard">← Back to Dashboard</a>
+
 </div>
+
 <script>
 function copyAccount(){
-  navigator.clipboard.writeText("9020696474")
+  navigator.clipboard.writeText("8131602092")
     .then(()=>alert("Account number copied"))
-    .catch(()=>alert("Account number: 9020696474"));
+    .catch(()=>alert("Account number: 8131602092"));
 }
 </script>
 </body>

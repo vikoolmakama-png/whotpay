@@ -367,31 +367,61 @@ def dashboard():
 @login_required
 def deposit():
     error = ""
+    step = "amount"
+    amount = ""
 
     if request.method == "POST":
-        sender = request.form.get("sender", "").strip()
+        action = request.form.get("step", "amount")
         amount_text = request.form.get("amount", "").strip()
 
         try:
             amount = int(amount_text)
-            if amount < 100 or amount > 10000000:
+            if amount < 200 or amount > 10000000:
                 raise ValueError
-            if not sender or len(sender) > 100:
-                raise ValueError
-        except ValueError:
-            error = "Enter a valid sender name and amount of at least ₦100."
+        except (ValueError, TypeError):
+            amount = ""
+            error = "Enter a valid deposit amount of at least ₦200."
+            step = "amount"
         else:
-            with connect() as db:
-                db.execute("""
-                    INSERT INTO transactions
-                    (user_id, kind, amount, status, details)
-                    VALUES (?, 'Deposit', ?, 'Pending', ?)
-                """, (session["user_id"], amount,
-                      "Sender: " + sender))
-            flash("Deposit submitted for admin verification.", "success")
-            return redirect("/history")
+            if action == "payment":
+                step = "payment"
 
-    return render_template("deposit.html", error=error)
+            elif action == "confirm":
+                step = "confirm"
+
+            elif action == "submit":
+                sender = request.form.get("sender", "").strip()
+
+                if not sender or len(sender) > 100:
+                    error = "Enter a valid sender account name."
+                    step = "confirm"
+                else:
+                    with connect() as db:
+                        db.execute("""
+                            INSERT INTO transactions
+                            (user_id, kind, amount, status, details)
+                            VALUES (?, 'Deposit', ?, 'Pending', ?)
+                        """, (
+                            session["user_id"],
+                            amount,
+                            "Sender: " + sender
+                        ))
+
+                    flash(
+                        "Deposit submitted for admin verification.",
+                        "success"
+                    )
+                    return redirect("/history")
+            else:
+                error = "Invalid deposit step."
+                step = "amount"
+
+    return render_template(
+        "deposit.html",
+        error=error,
+        step=step,
+        amount=amount
+    )
 
 @app.route("/withdraw", methods=["GET", "POST"])
 @login_required
